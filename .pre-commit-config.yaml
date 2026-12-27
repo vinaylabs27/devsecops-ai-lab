@@ -11,3 +11,21 @@ repos:
         language: system
         types: [python]
         exclude: ^rules/
+  - repo: local
+    hooks:
+      - id: conftest-workflows
+        name: Conftest workflow policies
+        entry: conftest test --data data
+        language: unsupported
+        files: ^\.github/workflows/.*\.ya?ml$
+      - id: check-packages
+        name: Package existence and age check
+        entry: python3 tools/check_packages.py --requirements requirements.txt --requirements requirements-dev.txt --package-json package.json
+        language: unsupported
+        files: ^(requirements(-dev)?\.txt|package\.json)$
+        pass_filenames: false
+      - id: hidden-characters
+        name: Hidden Unicode in agent instructions and workflows
+        language: pygrep
+        entry: '\xe2\x80[\x8b-\x8f\xaa-\xae]|\xe2\x81[\xa6-\xa9]|\xef\xbb\xbf'
+        files: (^|/)(AGENTS|CLAUDE)\.md$|^\.github/(workflows/.*\.ya?ml|copilot-instructions\.md)$

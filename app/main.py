@@ -48,10 +48,15 @@ def list_notes() -> list[dict]:
     return db.list_notes()
 
 
+# Declared before /notes/{note_id} so "count" is not read as a note id.
+@app.get("/notes/count")
+def count_notes() -> dict[str, int]:
+    return {"count": db.count_notes()}
+
+
 # Declared before /notes/{note_id} so "search" is not read as a note id.
 @app.get("/notes/search", response_model=list[NoteOut])
 def search_notes(q: str = Query(min_length=1, max_length=100)) -> list[dict]:
-    # Calls the TRAINING SEED S3 function in app/db.py (SQL injection through "q").
     return db.search_notes(q)
 
 
