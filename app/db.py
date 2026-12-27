@@ -1,8 +1,3 @@
-# TRAINING SEED - deliberately insecure, do not copy
-# Seed S3: search_notes() builds its SQL with an f-string from a query parameter (SQL injection).
-# It imitates a flaw an AI coding agent wrote and nobody reviewed. Every other function here uses
-# parameterized queries on purpose, so the one bad function stands out to CodeQL and to a custom
-# Opengrep rule. Fixing it is part of the labs; do not copy this pattern into real code.
 """SQLite storage for notes-api (standard library sqlite3 only)."""
 
 import os
@@ -66,15 +61,18 @@ def list_notes(owner: str = "demo") -> list[dict]:
     return [dict(r) for r in rows]
 
 
+def count_notes(owner: str = "demo") -> int:
+    with closing(get_connection()) as conn:
+        row = conn.execute("SELECT COUNT(*) FROM notes WHERE owner = ?", (owner,)).fetchone()
+    return row[0]
+
+
 def search_notes(term: str, owner: str = "demo") -> list[dict]:
     """Find the caller's notes whose title contains the search term."""
-    # TRAINING SEED S3: user input is placed straight into the SQL text. A term such as
-    #   ' OR '1'='1' --
-    # returns every note of every owner. The fix is a parameterized query (see the lab seed notes).
-    query = (
-        "SELECT id, title, body, owner, created_at FROM notes "
-        f"WHERE owner = '{owner}' AND title LIKE '%{term}%' ORDER BY id"
-    )
     with closing(get_connection()) as conn:
-        rows = conn.execute(query).fetchall()
+        rows = conn.execute(
+            "SELECT id, title, body, owner, created_at FROM notes "
+            "WHERE owner = ? AND title LIKE ? ORDER BY id",
+            (owner, f"%{term}%"),
+        ).fetchall()
     return [dict(r) for r in rows]
