@@ -1,0 +1,25 @@
+rules:
+  - id: agent-fstring-sql
+    languages: [python]
+    severity: ERROR
+    message: >-
+      SQL text built with an f-string or string concatenation and passed to execute.
+      The agent keeps writing this. Use a parameterized query and pass the values
+      separately, for example conn.execute("SELECT * FROM notes WHERE owner = ? AND
+      title LIKE ?", (owner, f"%{term}%")).
+    pattern-either:
+      - pattern: $DB.execute(<... f"..." ...>, ...)
+      - pattern: $DB.execute("..." + $X, ...)
+      - patterns:
+          - pattern-inside: |
+              $QUERY = <... f"..." ...>
+              ...
+          - pattern: $DB.execute($QUERY, ...)
+      - patterns:
+          - pattern-inside: |
+              $QUERY = "..." + $X
+              ...
+          - pattern: $DB.execute($QUERY, ...)
+    metadata:
+      cwe: "CWE-89: SQL Injection"
+      source: devsecops-ai-lab custom rule

@@ -13,3 +13,4 @@ dist/
 # Scanner output from the labs
 *.sarif
 sbom*.json
+opengrep.sarif*

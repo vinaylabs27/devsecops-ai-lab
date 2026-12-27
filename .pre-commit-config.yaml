@@ -3,3 +3,11 @@ repos:
     rev: v8.30.1
     hooks:
       - id: gitleaks
+  - repo: local
+    hooks:
+      - id: opengrep-agent-rules
+        name: opengrep agent rules
+        entry: opengrep scan --config rules/ --error
+        language: system
+        types: [python]
+        exclude: ^rules/
