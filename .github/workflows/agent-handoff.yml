@@ -1,0 +1,72 @@
+# (c) 2026 vinaylabs.com | Vinay | Licensed to enrolled Udemy students for personal study only | Not for redistribution or reuse in other courses or videos
+# Contains AI-assisted content; review before use.
+#
+# agent-handoff.yml - LAB ONLY. Hands a branch that a local coding agent committed to over to a bot identity:
+# it copies agent/<name> to bot/<name> and opens the pull request as your GitHub App. You then review and
+# approve it as the code owner. One GitHub account is enough, because the pull request author and the last
+# pusher are the app, not you (a ruleset never lets you approve your own pull request).
+#
+# Why an app token and not GITHUB_TOKEN (GitHub Docs, "Triggering a workflow"):
+#   - pull requests opened with GITHUB_TOKEN start their workflows only after someone clicks
+#     "Approve workflows to run"; an app installation token starts them normally
+#   - GITHUB_TOKEN has no "workflows" permission, so it cannot push a branch that adds a workflow file
+#
+# Needs (free, created once, off camera):
+#   - a GitHub App owned by your account, webhook not active, installed only on this repository, with
+#     repository permissions Contents: Read and write, Pull requests: Read and write, Workflows: Read and write
+#   - repository variable AGENT_APP_CLIENT_ID and repository secret AGENT_APP_PRIVATE_KEY
+# After you copy this file, run "tools/pin_actions.sh .github/workflows/agent-handoff.yml".
+
+name: Agent handoff
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_branch:
+        description: "Branch the agent committed to (must start with agent/)"
+        required: true
+        type: string
+      title:
+        description: "Pull request title (conventional form, for example feat: ...)"
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  handoff:
+    name: Open the agent pull request as the app
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Create a short-lived app token
+        id: app-token
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3
+        with:
+          client-id: ${{ vars.AGENT_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+
+      - name: Check out the agent branch with the app token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_branch }}
+          token: ${{ steps.app-token.outputs.token }}
+          fetch-depth: 0
+
+      - name: Push the bot branch and open the pull request
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          SOURCE_BRANCH: ${{ inputs.source_branch }}
+          PR_TITLE: ${{ inputs.title }}
+        run: |
+          set -euo pipefail
+          case "$SOURCE_BRANCH" in
+            agent/*) ;;
+            *) echo "::error::Only agent/ branches can be handed off"; exit 1 ;;
+          esac
+          BOT_BRANCH="bot/${SOURCE_BRANCH#agent/}"
+          git push origin "HEAD:refs/heads/${BOT_BRANCH}"
+          gh pr create --base main --head "$BOT_BRANCH" --title "$PR_TITLE" \
+            --body "Opened by the agent handoff workflow from ${SOURCE_BRANCH}. The maintainer replaces this text with the AI disclosure."
