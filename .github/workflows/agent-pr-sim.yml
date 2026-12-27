@@ -1,0 +1,42 @@
+# (c) 2026 vinaylabs.com | Vinay | Licensed to enrolled Udemy students for personal study only | Not for redistribution or reuse in other courses or videos
+# Contains AI-assisted content; review before use.
+#
+# agent-pr-sim.yml - LAB ONLY. Simulates a coding agent that opens a pull request under a bot identity,
+# the way many agents running in GitHub Actions do. It runs only when started by hand.
+# Needs: Settings > Actions > General > Workflow permissions >
+#        "Allow GitHub Actions to create and approve pull requests" (turn it off again after the lab).
+# Pull requests opened with the automatic GITHUB_TOKEN start their pull_request workflows in an approval-required
+# state: a person with write access clicks "Approve workflows to run" (GitHub Docs, Triggering a workflow).
+# After you copy this file, run "tools/pin_actions.sh .github/workflows/agent-pr-sim.yml".
+
+name: Agent PR simulation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  open-agent-pr:
+    name: Open agent pull request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Make the agent change and open a pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c agent/add-httpx-client
+          echo "httpx==0.28.1" >> requirements.txt
+          git commit -am "feat: add httpx client for outbound health checks"
+          git push origin agent/add-httpx-client
+          gh pr create --base main --head agent/add-httpx-client \
+            --title "feat: add httpx client for outbound health checks" \
+            --body "Agent-authored change (simulated for the lab). Adds httpx 0.28.1 to requirements.txt."

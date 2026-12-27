@@ -1,0 +1,29 @@
+# (c) 2026 vinaylabs.com | Vinay | Licensed to enrolled Udemy students for personal study only | Not for redistribution or reuse in other courses or videos
+# Contains AI-assisted content; review before use.
+#
+# CODEOWNERS for the course repository (lab version of "06 CODEOWNERS example" in the toolkit).
+# Save as .github/CODEOWNERS. Students: replace @vinaylabs27 with your own GitHub user name.
+# In a team, the lower lines would name your security team, for example @your-org/security-team.
+# The LAST matching pattern wins, so the general default goes first and stricter lines go below.
+
+# Default owner for everything
+*                         @vinaylabs27
+
+# Workflows
+/.github/workflows/       @vinaylabs27
+
+# Dependency manifests and lockfiles
+requirements*.txt         @vinaylabs27
+package.json              @vinaylabs27
+package-lock.json         @vinaylabs27
+
+# Agent instruction and configuration files
+AGENTS.md                 @vinaylabs27
+CLAUDE.md                 @vinaylabs27
+/.claude/                 @vinaylabs27
+
+# Package check used by the gates
+/tools/                   @vinaylabs27
+
+# This file itself
+/.github/CODEOWNERS       @vinaylabs27
