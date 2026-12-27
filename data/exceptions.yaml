@@ -1,0 +1,24 @@
+# (c) 2026 vinaylabs.com | Vinay | Licensed to enrolled Udemy students for personal study only | Not for redistribution or reuse in other courses or videos
+# Contains AI-assisted content; review before use.
+#
+# Time-boxed exceptions, read by policy/exceptions.rego (conftest test --data data ...).
+# One entry per exception. Every field is required. Put this file under CODEOWNERS.
+#   rule:     the policy rule suffix, for example unpinned_action exempts deny_unpinned_action
+#   workflow: the workflow's "name:" value the exception applies to
+#   expires:  "YYYY-MM-DD" in quotes. After this date the build fails until someone fixes or renews it.
+# The entry below is an example. It names a workflow that does not exist in the course repository.
+exceptions:
+  - rule: unpinned_action
+    workflow: "Legacy release (example)"
+    reason: "Vendor action has no tagged release yet; vendor ticket open."
+    compensating_control: "Job has contents: read only and runs Harden-Runner in block mode."
+    owner: "platform-security-team"
+    ticket: "SEC-0000"
+    expires: "2027-01-31"
+  - rule: unpinned_action
+    workflow: "AI issue triage (weak - training seed)"
+    reason: "Training seed kept weak until the AI triage lab hardens it."
+    compensating_control: "Runs only by hand (workflow_dispatch); the issues trigger is commented out."
+    owner: "vinaylabs27"
+    ticket: "LAB-0706"
+    expires: "2027-01-31"
