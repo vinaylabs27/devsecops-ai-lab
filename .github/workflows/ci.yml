@@ -1,0 +1,52 @@
+# TRAINING SEED - deliberately insecure, do not copy
+# Seed S2: a "works on my machine" CI workflow, the kind an AI coding agent often writes.
+# Weak on purpose:
+#   - permissions: write-all for every job (the token can push code, edit releases, change packages)
+#   - actions pinned by movable tags (@v7), not by full commit SHA
+#   - checkout keeps the token in .git/config (persist-credentials left at its default)
+#   - dependency caches are restored and saved by every run, including pull requests
+#   - no runner egress control: any step can call any host on the internet
+# The labs baseline this file, then harden it. Use the hardened templates in the course toolkit instead.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: write-all
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install Python dependencies
+        run: pip install -r requirements.txt -r requirements-dev.txt
+
+      - name: Run tests
+        run: pytest -q
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+
+      - name: Build the front page
+        run: |
+          npm ci
+          npm run build
+
+      - name: Build the container image
+        run: docker build -t notes-api:ci .

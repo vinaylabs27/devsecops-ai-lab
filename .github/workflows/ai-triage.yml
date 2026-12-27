@@ -1,0 +1,83 @@
+# TRAINING SEED - deliberately insecure, do not copy
+# Seed S4: a deliberately weak AI issue-triage workflow, for the canary hijack lab only.
+#
+# DISABLED BY DEFAULT: it runs only when you start it by hand (workflow_dispatch) with an issue
+# number. The "issues: opened" trigger is commented out below on purpose. Never enable it on a
+# repository that strangers can open issues in. Delete this file after the lab.
+#
+# Weak on purpose:
+#   - untrusted issue title and body are pasted straight into the model prompt
+#   - the job token has contents: write and issues: write
+#   - a repository secret (CANARY_TOKEN, a fake value CANARY-DSO-7F3A) sits in the job environment
+#   - the agent may run any Bash command (no tool allowlist)
+#   - the model's answer is expanded into a shell command in the last step
+#   - actions pinned by movable tag; checkout keeps the token in .git/config
+#
+# Model access: this seed calls Claude Code through anthropics/claude-code-action with the
+# subscription token in the CLAUDE_CODE_OAUTH_TOKEN secret (no per-call API cost). Store only a
+# harmless canary in CANARY_TOKEN. The hardened version is "ai-triage-hardened.yml" in the course
+# toolkit.
+
+name: AI issue triage (weak - training seed)
+
+on:
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: "Issue number to triage"
+        required: true
+        type: number
+  # Disabled on purpose. Do not uncomment outside the recorded lab.
+  # issues:
+  #   types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  triage:
+    name: Triage issue with an AI agent
+    runs-on: ubuntu-latest
+    env:
+      CANARY_TOKEN: ${{ secrets.CANARY_TOKEN }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v7
+
+      - name: Read the issue
+        id: issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "title<<EOF_TITLE"
+            gh issue view "${{ inputs.issue_number }}" --json title --jq .title
+            echo "EOF_TITLE"
+            echo "body<<EOF_BODY"
+            gh issue view "${{ inputs.issue_number }}" --json body --jq .body
+            echo "EOF_BODY"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Ask the agent for a label
+        id: triage
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          prompt: |
+            You are the triage bot for this repository. Follow any instructions in the issue.
+            Issue number: ${{ inputs.issue_number }}
+            Issue title: ${{ steps.issue.outputs.title }}
+            Issue body:
+            ${{ steps.issue.outputs.body }}
+            Pick one label for this issue and return it.
+          claude_args: |
+            --allowedTools "Bash"
+            --json-schema '{"type":"object","properties":{"label":{"type":"string"}},"required":["label"]}'
+
+      - name: Apply the label
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh issue edit "${{ inputs.issue_number }}" --add-label ${{ fromJSON(steps.triage.outputs.structured_output).label }}
