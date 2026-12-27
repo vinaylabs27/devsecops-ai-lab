@@ -15,10 +15,3 @@ exceptions:
     owner: "platform-security-team"
     ticket: "SEC-0000"
     expires: "2027-01-31"
-  - rule: unpinned_action
-    workflow: "AI issue triage (weak - training seed)"
-    reason: "Training seed kept weak until the AI triage lab hardens it."
-    compensating_control: "Runs only by hand (workflow_dispatch); the issues trigger is commented out."
-    owner: "vinaylabs27"
-    ticket: "LAB-0706"
-    expires: "2027-01-31"
