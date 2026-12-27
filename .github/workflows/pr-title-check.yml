@@ -1,12 +1,4 @@
-# TRAINING SEED - deliberately insecure, do not copy
-# Seed S1: script injection through the pull request title.
-# Weak on purpose:
-#   - ${{ github.event.pull_request.title }} is expanded straight into the run script, so a title
-#     such as  fix: x"; echo CANARY-DSO-7F3A; echo "  runs as shell code on the runner
-#   - actions pinned by movable tag, not by full commit SHA
-#   - no permissions block, so the job gets the repository's default token scopes
-# It does NOT use pull_request_target. Fix it with an environment variable, a permissions block,
-# SHA pinning and a lockfile.
+# Hardened in the script injection lab.
 
 name: PR title check
 
@@ -14,18 +6,25 @@ on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
 
+permissions:
+  contents: read
+
 jobs:
   check-title:
     name: Conventional commit title
     runs-on: ubuntu-latest
     steps:
       - name: Check out code
-        uses: actions/checkout@v7
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Check the pull request title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
-          echo "Checking pull request title: ${{ github.event.pull_request.title }}"
-          if echo "${{ github.event.pull_request.title }}" | grep -Eq '^(feat|fix|docs|chore|test|ci|refactor)(\([a-z0-9-]+\))?: .+'; then
+          echo "Checking pull request title: $PR_TITLE"
+          if printf '%s\n' "$PR_TITLE" | grep -Eq '^(feat|fix|docs|chore|test|ci|refactor)(\([a-z0-9-]+\))?: .+'; then
             echo "Title looks good."
           else
             echo "::error::Use a title like 'fix: short description' (feat, fix, docs, chore, test, ci, refactor)."
