@@ -1,0 +1,4 @@
+# Test dependencies (not installed in the container image).
+# httpx2 is the HTTP client that Starlette's TestClient now prefers (the older httpx works but warns).
+pytest==9.2.0
+httpx2==2.18.1

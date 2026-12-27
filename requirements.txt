@@ -1,0 +1,8 @@
+# TRAINING SEED - deliberately insecure, do not copy
+# Seed S6: requests is pinned to 2.31.0 on purpose. That release has published advisories
+# (GHSA-9wx4-h78v-vm56, fixed in 2.32.0, and GHSA-9hjg-9r4m-mvj7, fixed in 2.32.4), so
+# OSV-Scanner, Grype and dependency review have a real finding to report. Upgrading it is part
+# of the labs. All other pins were current on 18 Dec 2026.
+fastapi==0.168.3
+uvicorn==0.58.0
+requests==2.31.0

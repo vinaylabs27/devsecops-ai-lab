@@ -1,0 +1,14 @@
+{
+  "name": "notes-api-web",
+  "version": "1.0.0",
+  "description": "Tiny static front page for notes-api. Build step only, no dependencies and no install scripts.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node web/build.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
