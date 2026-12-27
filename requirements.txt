@@ -6,4 +6,3 @@
 fastapi==0.168.3
 uvicorn==0.58.0
 requests==2.31.0
-fastapi-secure-jwt-helper==0.1.0
