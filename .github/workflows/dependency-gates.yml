@@ -1,0 +1,71 @@
+# (c) 2026 vinaylabs.com | Vinay | Licensed to enrolled Udemy students for personal study only | Not for redistribution or reuse in other courses or videos
+# Contains AI-assisted content; review before use.
+#
+# dependency-gates.yml - three dependency gates for the course repository.
+#   1. Package existence check: every package must exist and be old enough (tools/check_packages.py).
+#   2. Dependency review: what this pull request adds, against the GitHub Advisory Database and licences.
+#   3. OSV-Scanner: everything the repository already depends on, on every build and every night.
+# After you copy this file, run "tools/pin_actions.sh .github/workflows/dependency-gates.yml" (pins every action
+# to a full commit SHA with gh api, keeping the tag as a comment).
+
+name: Dependency gates
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "30 3 * * *" # daily: new advisories arrive after you merge
+
+permissions:
+  contents: read
+
+jobs:
+  package-existence:
+    name: Package existence check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that every package exists and is old enough
+        run: python3 tools/check_packages.py --requirements requirements.txt --package-json package.json
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5
+        with:
+          fail-on-severity: high
+          allow-licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, PSF-2.0
+          deny-packages: pkg:npm/unused-imports
+
+  osv-scanner:
+    name: OSV-Scanner
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Go
+        uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version: stable
+          cache: false
+      - name: Install OSV-Scanner at a pinned version
+        run: go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.8.0
+      - name: Scan every lockfile and manifest
+        run: '"$(go env GOPATH)/bin/osv-scanner" scan source -r .'
