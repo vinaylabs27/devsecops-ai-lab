@@ -1,0 +1,42 @@
+name: Policy checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  conftest:
+    name: Conftest policies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Conftest and verify its attestation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CONFTEST_VERSION: "0.71.1"
+        run: |
+          set -euo pipefail
+          FILE="conftest_${CONFTEST_VERSION}_Linux_x86_64.tar.gz"
+          curl -fsSLO "https://github.com/open-policy-agent/conftest/releases/download/v${CONFTEST_VERSION}/${FILE}"
+          gh attestation verify "$FILE" --repo open-policy-agent/conftest \
+            --signer-workflow open-policy-agent/conftest/.github/workflows/release.yaml \
+            --source-ref "refs/tags/v${CONFTEST_VERSION}" --deny-self-hosted-runners
+          tar xzf "$FILE" conftest
+          sudo mv conftest /usr/local/bin/conftest
+
+      - name: Test the policies, then run them
+        run: |
+          set -euo pipefail
+          conftest verify --policy policy
+          conftest test --data data .github/workflows/
+          conftest test package-lock.json
