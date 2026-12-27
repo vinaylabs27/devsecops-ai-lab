@@ -17,3 +17,7 @@ Aggregate score: 1.9 / 10
 ## Turned on today
 
 Dependency graph, Dependabot alerts
+
+## zizmor after the title check fix, 2026-12-27
+
+5 high, 0 medium, 2 low, 1 informational (12 suppressed)
