@@ -5,4 +5,4 @@
 # of the labs. All other pins were current on 18 Dec 2026.
 fastapi==0.168.3
 uvicorn==0.58.0
-requests==2.31.0
+requests==2.34.2
